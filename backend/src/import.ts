@@ -1,12 +1,14 @@
-import fs from "node:fs"; // node.js moduuli tiedostojen käsittelyyn
-import path from "node:path"; // node.js moduuli tiedostopolkujen käsittelyyn
-import { parse } from "csv-parse/sync"; // muuntaa CSV-tiedoston JavaScript-olioiksi
-import db from "./database.js"; // tuo tietokannan käyttöön
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse } from "csv-parse/sync";
+import db from "./database.js";
 
-const __filename = new URL(import.meta.url).pathname; // määrittää nykyisen tiedoston polun
-const __dirname = path.dirname(__filename); // määrittää nykyisen kansion polun
+// Selvitetään tiedoston sijainti
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-// Interfacen määrittely CSV-tiedoston sarakkeille
+// Määritellään CSV-ottelun rakenne
 interface CsvMatch {
     Date: string;
     Kotijoukkue: string;
@@ -18,33 +20,72 @@ interface CsvMatch {
     Katsojat: string;
 }
 
-// Tiedostojen polkujen määrittely, jotta ei tarvitse kirjoittaa henkilökohtaista tiedostopolkua
-const dataPath = path.resolve(__dirname, "../../data"); //resolve muodostaa absoluuttisen polun data-kansioon
-const csvPath = path.join(dataPath, "liiga25-26.csv"); //join yhdistää kansion polun ja tiedostonimen
-const schemaPath = path.join(dataPath, "schema.sql"); 
+// Määritellään tiedostopolut
+const dataPath = path.resolve(__dirname, "../../data");
+const csvPath = path.join(dataPath, "liiga25-26.csv");
+const schemaPath = path.join(dataPath, "schema.sql");
 
-try { //virheiden käsittely, jotta ohjelma ei kaadu, jos jokin menee pieleen
-    console.log("Creating database tables..."); //tulostetaan viesti, jotta käyttäjä tietää missä mennään
+// Muunnetaan merkkijono kokonaisluvuksi
+function parseInteger(value: string): number {
+    const number = Number(value);
 
-    // Luetaan tietokannan rakenne
+    if (
+        !value?.trim() ||
+        !Number.isInteger(number) ||
+        number < 0
+    ) {
+        throw new Error(`Invalid integer: ${value}`);
+    }
+
+    return number;
+}
+
+// Muunnetaan päivämäärä ISO-muotoon
+function formatDate(value: string): string {
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
+        throw new Error(`Invalid date: ${value}`);
+    }
+
+    const [day, month, year] = value.split("/");
+    const date = `${year}-${month}-${day}`;
+
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+
+    if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== date
+    ) {
+        throw new Error(`Invalid date: ${value}`);
+    }
+
+    return date;
+}
+
+try {
+    console.log("Creating database tables...");
+
+    // Luetaan ja suoritetaan SQL-rakenne
     const schema = fs.readFileSync(schemaPath, "utf-8");
-    db.exec(schema); //suorittaa SQL-kyselyt tietokantaan
+    db.exec(schema);
 
     console.log("Reading CSV file...");
 
-    // Luetaan alkuperäinen CSV-tiedosto
-    const csvData = fs.readFileSync(csvPath, "utf-8"); // Sync tarkoittaa synkronista toimintaa, eli ohjelma odottaa, että tiedoston lukeminen on valmis ennen kuin jatkaa eteenpäin
+    // Luetaan CSV-tiedosto
+    const csvData = fs.readFileSync(csvPath, "utf-8");
 
-    const matches: CsvMatch[] = parse(csvData, { //parse käsittelee CSV-tiedoston ja muuntaa sen JavaScript-olioiksi
-        columns: true, //käyttää ensimmäistä riviä sarakkeiden niminä
-        skip_empty_lines: true, //ohittaa tyhjät rivit
-        trim: true, //poistaa ylimääräiset välilyönnit sarakkeiden alusta ja lopusta
-        bom: true, // poistaa mahdollisen BOM-merkin tiedoston alussa
-
+    // Muunnetaan CSV-rivit olioiksi
+    const matches: CsvMatch[] = parse(csvData, {
+        columns: true,
+        skip_empty_lines: true,
+        trim: true,
+        bom: true
     });
 
-    // Valmistellaan SQL INSERT -kysely, jolla uusia otteluita lisätään tietokantaan
-    //prepare-metodi valmistaa SQL-kyselyn, mutta ei lisää sitä vielä tietokantaan. Se palauttaa olion, jolla voidaan suorittaa kysely useita kertoja eri arvoilla.
+    if (matches.length === 0) {
+        throw new Error("CSV file contains no matches");
+    }
+
+    // Valmistellaan parametrisoitu SQL-kysely
     const insert = db.prepare(`
         INSERT INTO matches (
             home_team,
@@ -57,32 +98,38 @@ try { //virheiden käsittely, jotta ohjelma ei kaadu, jos jokin menee pieleen
             match_date
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `); // ? = paikkamerkki, johon myöhemmin asetetaan arvot
+    `);
 
-    // Tuodaan ottelut yhden transaktion sisällä
+    // Luodaan tietokantatransaktio
     const importMatches = db.transaction(
         (rows: CsvMatch[]) => {
 
-            // poistaa aikaisemmat ottelut matches-taulusta, jotta ei tule päällekkäisiä tietoja
+            // Estetään otteluiden monistuminen
             db.exec("DELETE FROM matches");
 
-            for (const match of rows) { // käydään läpi jokainen ottelu CSV-tiedostosta ja lisätään se tietokantaan
+            // Käydään kaikki ottelut läpi
+            for (const match of rows) {
 
-                // Muunnetaan päivämäärä ISO-muotoon, koska SQLite tallentaa päivämäärät tekstinä ja ISO-muoto on helpoin käsitellä
-                const [day, month, year] =
-                    match.Date.split("/");
+                // Tarkistetaan pakolliset tekstikentät
+                if (
+                    !match.Kotijoukkue ||
+                    !match.Vierasjoukkue ||
+                    !match.Tulos ||
+                    !match.Tuomari
+                ) {
+                    throw new Error("Missing match data");
+                }
 
-                const date = `${year}-${month}-${day}`;
-
-                insert.run( // suoritetaan SQL INSERT -kysely, jossa asetetaan ?-paikkamerkkien arvot
+                // Lisätään ottelu tietokantaan
+                insert.run(
                     match.Kotijoukkue,
                     match.Vierasjoukkue,
-                    Number(match.MaalitKoti),
-                    Number(match.MaalitVieras),
+                    parseInteger(match.MaalitKoti),
+                    parseInteger(match.MaalitVieras),
                     match.Tulos,
                     match.Tuomari,
-                    Number(match.Katsojat),
-                    date
+                    parseInteger(match.Katsojat),
+                    formatDate(match.Date)
                 );
             }
         }
@@ -90,19 +137,23 @@ try { //virheiden käsittely, jotta ohjelma ei kaadu, jos jokin menee pieleen
 
     console.log("Importing matches...");
 
-    importMatches(matches); // tässä kohtaa suoritetaan transaktio, eli kaikki ottelut lisätään tietokantaan kerralla
+    // Suoritetaan transaktio
+    importMatches(matches);
 
+    // Tarkistetaan otteluiden lukumäärä
     const count = db.prepare(
         "SELECT COUNT(*) AS count FROM matches"
-    ).get() as { count: number }; // tässä kohtaa lasketaan, kuinka monta ottelua tietokantaan on lisätty ja tallennetaan se count-muuttujaan
-    // Onnistumisviestin tulostus
+    ).get() as { count: number };
+
     console.log("Import completed successfully!");
     console.log(`Imported matches: ${count.count}`);
-// jos virhe tapahtuu, se tulostetaan konsoliin ja ohjelma lopetetaan virhekoodilla 1
+
 } catch (error) {
+    // Tulostetaan mahdollinen virhe
     console.error("Import failed:", error);
     process.exitCode = 1;
-// finally -lohko suoritetaan kun try/catch -lohko on suoritettu, riippumatta siitä onnistuiko tuonti. 
+
 } finally {
-    db.close(); // tietokantayhteys suljetaan
+    // Suljetaan tietokantayhteys
+    db.close();
 }

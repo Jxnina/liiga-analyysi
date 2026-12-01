@@ -2,14 +2,18 @@ import Database from "better-sqlite3"; //Ottaa SQLite3-kirjaston käyttöön
 import path from "node:path"; // mahdollistaa tiedostopolkujen käsittelyn
 import { fileURLToPath } from "node:url"; // mahdollistaa tiedostopolkujen käsittelyn
 
-const __filename = fileURLToPath(import.meta.url); // määrittää nykyisen tiedoston polun
-const __dirname = path.dirname(__filename); // määrittää nykyisen kansion polun
+// Selvitetään nykyisen tiedoston sijainti
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-const dbPath = path.resolve( //Määrittää tietokannan polun
+// Määritellään tietokannan tiedostopolku
+const dbPath = path.resolve(
     __dirname,
     "../../data/liiga.db"
 );
 
-const db = new Database(dbPath); //Avaa tai luo tietokannan
+// Avataan tai luodaan SQLite-tietokanta
+const db = new Database(dbPath);
 
-export default db; // mahdollistaa tietokannan käytön muissa tiedostoissa
+// Viedään tietokantayhteys muiden tiedostojen käyttöön
+export default db;
