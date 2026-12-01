@@ -1,0 +1,26 @@
+
+@baseUrl = http://localhost:3000
+
+### Palvelimen etusivu
+GET {{baseUrl}}/
+
+### Palvelimen toimintatesti
+GET {{baseUrl}}/api/health
+
+### Kaikki ottelut
+GET {{baseUrl}}/api/matches
+
+### Kaikki joukkueet
+GET {{baseUrl}}/api/teams
+
+### Kauden yleiset tilastot
+GET {{baseUrl}}/api/statistics/summary
+
+### Virheellinen ottelutunniste
+GET {{baseUrl}}/api/matches/abc
+
+### Ottelua ei löydy
+GET {{baseUrl}}/api/matches/999999999
+
+### Tuntematon reitti
+GET {{baseUrl}}/api/unknown
