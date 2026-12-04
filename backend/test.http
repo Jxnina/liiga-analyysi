@@ -1,26 +1,77 @@
+@baseUrl = http://{{$dotenv SERVERNAME}}:{{$dotenv SERVERPORT}}
 
-@baseUrl = http://localhost:3000
-
-### Palvelimen etusivu
+### API:n etusivu → 200
 GET {{baseUrl}}/
 
-### Palvelimen toimintatesti
+### Terveystarkistus → 200
 GET {{baseUrl}}/api/health
 
-### Kaikki ottelut
+### Kaikki ottelut → 200. Suorita tämä ennen yksittäisen ottelun hakua.
+# @name allMatches
 GET {{baseUrl}}/api/matches
 
-### Kaikki joukkueet
+### Ensimmäinen aineistosta löytynyt ottelu → 200
+GET {{baseUrl}}/api/matches/{{allMatches.response.body.$[0].id}}
+
+### Kaikki joukkueet → 200
 GET {{baseUrl}}/api/teams
 
-### Kauden yleiset tilastot
+### Kausiyhteenveto → 200
 GET {{baseUrl}}/api/statistics/summary
 
-### Virheellinen ottelutunniste
+### Joukkueiden voitot → 200
+GET {{baseUrl}}/api/statistics/wins
+
+### Koti-, vierasvoitot ja tasatulokset → 200
+GET {{baseUrl}}/api/statistics/results
+
+### Joukkueiden maalit → 200
+GET {{baseUrl}}/api/statistics/goals
+
+### Kotiotteluiden yleisötilastot → 200
+GET {{baseUrl}}/api/statistics/attendance
+
+### Suurimmat yleisömäärät → 200
+GET {{baseUrl}}/api/statistics/top-attendance
+
+### Tuomarien ottelumäärät → 200
+GET {{baseUrl}}/api/statistics/referees
+
+### Kuukausitilastot → 200
+GET {{baseUrl}}/api/statistics/monthly
+
+### Joukkue → 200
+GET {{baseUrl}}/api/matches?team=Ilves
+
+### Päivämääräväli → 200
+GET {{baseUrl}}/api/matches?from=2025-09-01&to=2025-09-30
+
+### Joukkue ja päivämääräväli → 200
+GET {{baseUrl}}/api/matches?team=Ilves&from=2025-09-01&to=2025-09-30
+
+### Haku joukkueen tai tuomarin nimellä → 200
+GET {{baseUrl}}/api/matches?search=Tappara
+
+### Tyhjä hakutulos → 200 ja []
+GET {{baseUrl}}/api/matches?search=ei-tallaista-joukkuetta
+
+### Virheellinen ottelutunniste → 400
 GET {{baseUrl}}/api/matches/abc
 
-### Ottelua ei löydy
+### Ottelua ei löydy → 404
 GET {{baseUrl}}/api/matches/999999999
 
-### Tuntematon reitti
+### Virheellinen päivämäärän muoto → 400
+GET {{baseUrl}}/api/matches?from=02-09-2025
+
+### Päivämäärää ei ole kalenterissa → 400
+GET {{baseUrl}}/api/matches?from=2025-02-29
+
+### Virheellinen päivämääräväli → 400
+GET {{baseUrl}}/api/matches?from=2025-10-01&to=2025-09-30
+
+### Saman suodattimen useampi arvo → 400
+GET {{baseUrl}}/api/matches?team=Ilves&team=Tappara
+
+### Tuntematon reitti → 404
 GET {{baseUrl}}/api/unknown

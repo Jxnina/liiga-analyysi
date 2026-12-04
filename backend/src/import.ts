@@ -1,17 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { parse } from "csv-parse/sync";
-import db from "./database.js";
+import { dataPath, openDatabase } from "./database";
+import { isIsoDate } from "./matchDates";
+import type { Match } from "./models/Match";
 
-// Selvitetään tiedoston sijainti
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Määritellään CSV-ottelun rakenne
+// CSV-tiedoston tiedot tulevat aluksi tekstinä. Maalit ja katsojamäärät muutetaan luvuiksi.
 interface CsvMatch {
     Date: string;
-    Kotijoukkue: string;
+    Kotijoukue?: string;
+    Kotijoukkue?: string;
     Vierasjoukkue: string;
     MaalitKoti: string;
     MaalitVieras: string;
@@ -20,140 +18,112 @@ interface CsvMatch {
     Katsojat: string;
 }
 
-// Määritellään tiedostopolut
-const dataPath = path.resolve(__dirname, "../../data");
-const csvPath = path.join(dataPath, "liiga25-26.csv");
-const schemaPath = path.join(dataPath, "schema.sql");
+type MatchData = Omit<Match, "id">;
 
-// Muunnetaan merkkijono kokonaisluvuksi
+const columns = `home_team, away_team, home_goals, away_goals,
+                 result, referee, attendance, match_date`;
+
+// Maaleille ja katsojamäärälle hyväksytään nolla tai positiivinen kokonaisluku.
 function parseInteger(value: string): number {
     const number = Number(value);
-
-    if (
-        !value?.trim() ||
-        !Number.isInteger(number) ||
-        number < 0
-    ) {
-        throw new Error(`Invalid integer: ${value}`);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(number)) {
+        throw new Error(`Virheellinen kokonaisluku "${value}".`);
     }
-
     return number;
 }
 
-// Muunnetaan päivämäärä ISO-muotoon
-function formatDate(value: string): string {
-    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
-        throw new Error(`Invalid date: ${value}`);
+function readMatch(row: CsvMatch): MatchData {
+    // Kotijoukkueen sarake voidaan löytää kummallakin otsikolla.
+    const home = row.Kotijoukkue ?? row.Kotijoukue;
+    if (!home || !row.Vierasjoukkue || !row.Tulos || !row.Tuomari || home === row.Vierasjoukkue) {
+        throw new Error("Ottelun joukkue, tuloskoodi tai tuomari puuttuu tai on virheellinen.");
     }
 
-    const [day, month, year] = value.split("/");
+    // Päivämäärässä siirretään vuosi alkuun, jotta päivät järjestyvät oikein tietokannassa.
+    const [day, month, year] = row.Date.split("/");
     const date = `${year}-${month}-${day}`;
-
-    const parsedDate = new Date(`${date}T00:00:00Z`);
-
-    if (
-        Number.isNaN(parsedDate.getTime()) ||
-        parsedDate.toISOString().slice(0, 10) !== date
-    ) {
-        throw new Error(`Invalid date: ${value}`);
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(row.Date) || !isIsoDate(date)) {
+        throw new Error(`Virheellinen ottelupäivä "${row.Date}".`);
     }
 
-    return date;
+    return {
+        home_team: home,
+        away_team: row.Vierasjoukkue,
+        home_goals: parseInteger(row.MaalitKoti),
+        away_goals: parseInteger(row.MaalitVieras),
+        result: row.Tulos,
+        referee: row.Tuomari,
+        attendance: parseInteger(row.Katsojat),
+        match_date: date
+    };
+}
+
+function readCsv(): MatchData[] {
+    // CSV:n ensimmäinen rivi kertoo, missä sarakkeessa kukin tieto on. Tyhjät rivit jätetään väliin.
+    const csv = fs.readFileSync(path.join(dataPath, "liiga25-26.csv"), "utf8");
+    const rows: CsvMatch[] = parse(csv, { columns: true, skip_empty_lines: true, trim: true, bom: true });
+
+    if (rows.length === 0) {
+        throw new Error("CSV-tiedostossa ei ole otteluita.");
+    }
+
+    // Jos sama koti- ja vierasjoukkueen pari löytyy kahdesti samalta päivältä, tuonti keskeytetään.
+    const matchKeys = new Set<string>();
+    return rows.map((row, index) => {
+        try {
+            const match = readMatch(row);
+            const key = JSON.stringify([match.match_date, match.home_team, match.away_team]);
+            if (matchKeys.has(key)) {
+                throw new Error("Sama koti- ja vierasjoukkueen ottelu on jo tällä päivällä.");
+            }
+            matchKeys.add(key);
+            return match;
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new Error(`CSV:n ottelu ${index + 1}: ${message}`);
+        }
+    });
 }
 
 try {
-    console.log("Creating database tables...");
+    // Koko tiedosto tarkistetaan ennen tietokannan avaamista kirjoitusta varten.
+    const matches = readCsv();
+    const schema = fs.readFileSync(path.join(dataPath, "schema.sql"), "utf8");
+    const db = openDatabase(false);
 
-    // Luetaan ja suoritetaan SQL-rakenne
-    const schema = fs.readFileSync(schemaPath, "utf-8");
-    db.exec(schema);
+    try {
+        // Tarkistus ja tallennus tehdään yhdessä. Virhe peruu koko tuonnin.
+        const importMatches = db.transaction(() => {
+            db.exec(schema);
+            const existing = db.prepare(`SELECT ${columns} FROM matches`).all() as MatchData[];
 
-    console.log("Reading CSV file...");
-
-    // Luetaan CSV-tiedosto
-    const csvData = fs.readFileSync(csvPath, "utf-8");
-
-    // Muunnetaan CSV-rivit olioiksi
-    const matches: CsvMatch[] = parse(csvData, {
-        columns: true,
-        skip_empty_lines: true,
-        trim: true,
-        bom: true
-    });
-
-    if (matches.length === 0) {
-        throw new Error("CSV file contains no matches");
-    }
-
-    // Valmistellaan parametrisoitu SQL-kysely
-    const insert = db.prepare(`
-        INSERT INTO matches (
-            home_team,
-            away_team,
-            home_goals,
-            away_goals,
-            result,
-            referee,
-            attendance,
-            match_date
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    // Luodaan tietokantatransaktio
-    const importMatches = db.transaction(
-        (rows: CsvMatch[]) => {
-
-            // Estetään otteluiden monistuminen
-            db.exec("DELETE FROM matches");
-
-            // Käydään kaikki ottelut läpi
-            for (const match of rows) {
-
-                // Tarkistetaan pakolliset tekstikentät
-                if (
-                    !match.Kotijoukkue ||
-                    !match.Vierasjoukkue ||
-                    !match.Tulos ||
-                    !match.Tuomari
-                ) {
-                    throw new Error("Missing match data");
+            if (existing.length > 0) {
+                // Molemmat listat järjestetään, jotta rivien järjestys tiedostossa ei vaikuta vertailuun.
+                // Jos tiedot ovat samat, otteluita ei lisätä uudelleen.
+                const existingRows = existing.map(row => JSON.stringify(row)).sort();
+                const csvRows = matches.map(row => JSON.stringify(row)).sort();
+                if (existingRows.length !== csvRows.length || existingRows.some((row, i) => row !== csvRows[i])) {
+                    throw new Error("Kannassa on eri aineisto. Aseta LIIGA_DB osoittamaan uuteen tiedostoon.");
                 }
-
-                // Lisätään ottelu tietokantaan
-                insert.run(
-                    match.Kotijoukkue,
-                    match.Vierasjoukkue,
-                    parseInteger(match.MaalitKoti),
-                    parseInteger(match.MaalitVieras),
-                    match.Tulos,
-                    match.Tuomari,
-                    parseInteger(match.Katsojat),
-                    formatDate(match.Date)
-                );
+                console.log(`Tietokannassa on jo samat ${matches.length} ottelua.`);
+                return;
             }
-        }
-    );
 
-    console.log("Importing matches...");
+            // Sama tallennuskysely palvelee kaikkia rivejä. Kysymysmerkkien tilalle annetaan ottelun tiedot.
+            const insert = db.prepare(`INSERT INTO matches (${columns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+            for (const match of matches) {
+                insert.run(match.home_team, match.away_team, match.home_goals, match.away_goals,
+                    match.result, match.referee, match.attendance, match.match_date);
+            }
+            console.log(`Tuotiin ${matches.length} ottelua.`);
+        });
 
-    // Suoritetaan transaktio
-    importMatches(matches);
-
-    // Tarkistetaan otteluiden lukumäärä
-    const count = db.prepare(
-        "SELECT COUNT(*) AS count FROM matches"
-    ).get() as { count: number };
-
-    console.log("Import completed successfully!");
-    console.log(`Imported matches: ${count.count}`);
-
+        // Tietokannan kirjoitusvuoro varataan heti, jotta kaksi tuontia eivät lisää samoja otteluita.
+        importMatches.immediate();
+    } finally {
+        db.close();
+    }
 } catch (error) {
-    // Tulostetaan mahdollinen virhe
-    console.error("Import failed:", error);
+    console.error("CSV-tuonti epäonnistui:", error);
     process.exitCode = 1;
-
-} finally {
-    // Suljetaan tietokantayhteys
-    db.close();
 }

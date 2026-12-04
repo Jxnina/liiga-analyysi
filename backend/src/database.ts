@@ -1,19 +1,15 @@
-import Database from "better-sqlite3"; //Ottaa SQLite3-kirjaston käyttöön
-import path from "node:path"; // mahdollistaa tiedostopolkujen käsittelyn
-import { fileURLToPath } from "node:url"; // mahdollistaa tiedostopolkujen käsittelyn
+import Database from "better-sqlite3";
+import dotenv from "dotenv";
+import path from "node:path";
 
-// Selvitetään nykyisen tiedoston sijainti
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// Asetustiedosto etsitään backend-kansiosta. Sama paikka toimii kehityksessä ja käännetyssä versiossa.
+const backendPath = path.resolve(__dirname, "..");
+dotenv.config({ path: path.join(backendPath, ".env"), quiet: true });
 
-// Määritellään tietokannan tiedostopolku
-const dbPath = path.resolve(
-    __dirname,
-    "../../data/liiga.db"
-);
+export const dataPath = path.resolve(backendPath, "../data");
+const dbPath = path.resolve(backendPath, process.env.LIIGA_DB || "../data/liiga.db");
 
-// Avataan tai luodaan SQLite-tietokanta
-const db = new Database(dbPath);
-
-// Viedään tietokantayhteys muiden tiedostojen käyttöön
-export default db;
+// Tavallinen palvelin lukee kantaa. CSV-tuonti saa lisäksi kirjoittaa kantaan tai luoda sen.
+export function openDatabase(readonly = true): Database.Database {
+    return new Database(dbPath, { readonly, fileMustExist: readonly });
+}

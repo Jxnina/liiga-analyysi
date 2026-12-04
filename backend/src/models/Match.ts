@@ -1,4 +1,4 @@
-//määrittelee millainen ottelun rakenne on tietokannassa
+// Tiedot, jotka tallennetaan yhdestä ottelusta ja lähetetään selaimelle.
 export interface Match {
     id: number;
     home_team: string;

@@ -1,5 +1,5 @@
 
--- Luodaan ottelutaulu
+-- Jokaisesta ottelusta tallennetaan yksi rivi. Tunniste kasvaa automaattisesti.
 CREATE TABLE IF NOT EXISTS matches (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     home_team TEXT NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS matches (
     match_date TEXT NOT NULL
 );
 
--- Luodaan hakua nopeuttavat indeksit
+-- Nämä auttavat hakemaan ottelut nopeammin joukkueen tai päivän mukaan.
 CREATE INDEX IF NOT EXISTS idx_home_team
 ON matches(home_team);
 

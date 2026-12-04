@@ -6,3 +6,7 @@ dist/
 *.db-shm
 *.db-wal
 *.db-journal
+# Paikalliset .env-muunnelmat ja palautuspaketti
+.env.*
+!.env.example
+/liiga-analytics-palautus.zip

@@ -1,13 +1,275 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
-  </head>
-  <body>
-    <div id="app"></div>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f5f7">
+    <title>Liiga Analytics | Kausi 2025–2026</title>
+</head>
+<body>
+    <a class="skip-link" href="#sisalto">Siirry sisältöön</a>
+    <div class="app-layout">
+        <header class="masthead">
+            <div class="side-content">
+                <a class="brand" href="#sisalto">
+                    <span class="brand-mark" aria-hidden="true">LA</span>
+                    <span>Liiga Analytics</span>
+                </a>
+                <nav aria-label="Päävalikko">
+                    <a href="#sisalto" aria-current="location">Yleiskuva</a>
+                    <a href="#joukkueet">Joukkueet</a>
+                    <a href="#yleiso">Yleisö</a>
+                    <a href="#tuomarit">Tuomarit</a>
+                    <a href="#ottelut">Ottelut</a>
+                </nav>
+            </div>
+        </header>
+
+        <main id="sisalto" class="main-content" tabindex="-1">
+            <header class="page-header">
+                <h1>Kauden tilastot</h1>
+                <p>Liiga 2025–2026</p>
+            </header>
+            <div id="load-status" class="notice" role="status">Ladataan kauden aineistoa…</div>
+            <button type="button" class="button" id="retry" hidden>Yritä uudelleen</button>
+
+            <div id="dashboard" hidden>
+                <!-- Suodattimilla valitaan, mitkä ottelut näkyvät taulukossa ja joukkuekaavioissa. -->
+                <details id="rajaus" class="panel filter-bar">
+                    <summary aria-labelledby="filter-title" aria-describedby="filter-status">
+                        <span id="filter-title">Rajaa otteluita</span>
+                        <span id="filter-status" role="status"></span>
+                    </summary>
+                    <form id="filters" class="filters" aria-labelledby="filter-title" aria-describedby="filter-help">
+                        <label for="team">Joukkue
+                            <select id="team" name="team"><option value="">Kaikki joukkueet</option></select>
+                        </label>
+                        <label for="from">Alkupäivä
+                            <input id="from" name="from" type="date">
+                        </label>
+                        <label for="to">Loppupäivä
+                            <input id="to" name="to" type="date">
+                        </label>
+                        <label for="search">Hae otteluita
+                            <input id="search" name="search" type="search" placeholder="Joukkue tai tuomari">
+                        </label>
+                        <div class="filter-actions">
+                            <button class="button primary" type="submit">Suodata</button>
+                            <button class="button" id="clear" type="button">Tyhjennä</button>
+                        </div>
+                    </form>
+                    <p id="filter-help">Rajaus päivittää tulosjakauman, joukkuetilastot ja ottelutaulukon.</p>
+                </details>
+
+                <section class="section overview" aria-labelledby="summary-title">
+                    <div class="section-header spread">
+                        <h2 id="summary-title">Kauden avainluvut</h2>
+                        <p id="comparison-period" hidden></p>
+                    </div>
+                    <dl class="kpis" aria-describedby="comparison-period">
+                        <div class="kpi-highlight">
+                            <dt>Ottelut</dt><dd id="total-matches">–</dd>
+                            <dd class="kpi-change" id="change-matches" hidden></dd>
+                        </div>
+                        <div>
+                            <dt>Joukkueet</dt><dd id="total-teams">–</dd>
+                            <dd class="kpi-change" id="change-teams" hidden></dd>
+                        </div>
+                        <div>
+                            <dt>Maalit</dt><dd id="total-goals">–</dd>
+                            <dd class="kpi-change" id="change-goals" hidden></dd>
+                        </div>
+                        <div>
+                            <dt>Maalit / ottelu</dt><dd id="average-goals">–</dd>
+                            <dd class="kpi-change" id="change-average-goals" hidden></dd>
+                        </div>
+                        <div>
+                            <dt>Katsojat / ottelu</dt><dd id="average-attendance">–</dd>
+                            <dd class="kpi-change" id="change-attendance" hidden></dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <!-- Kuukausikaavio näyttää koko kauden. Tulosjakauma päivittyy ottelurajauksen mukaan. -->
+                <div class="chart-grid overview-charts">
+                    <section class="panel chart-card lead-chart" aria-labelledby="monthly-title">
+                        <div class="spread">
+                            <div>
+                                <h2 id="monthly-title">Kuukausikehitys</h2>
+                                <p>Koko kauden ottelut</p>
+                            </div>
+                            <a class="text-link" href="#kuukausitaulukko" data-open-details>Kuukausitaulukko</a>
+                        </div>
+                        <div class="monthly-controls" role="group" aria-label="Kuukausikaavion valinnat">
+                            <label for="monthly-metric">Mittari
+                                <select id="monthly-metric">
+                                    <option value="average_attendance">Katsojat / ottelu</option>
+                                    <option value="average_goals">Maalit / ottelu</option>
+                                    <option value="matches">Ottelut</option>
+                                </select>
+                            </label>
+                            <label for="monthly-period">Kuukausi
+                                <select id="monthly-period"></select>
+                            </label>
+                            <output id="monthly-value" for="monthly-metric monthly-period" aria-live="polite"></output>
+                        </div>
+                        <div class="plot lead-plot">
+                            <canvas id="monthly-chart" role="img" aria-label="Kuukausikehitys. Tarkat arvot löytyvät kuukausitaulukosta."></canvas>
+                        </div>
+                    </section>
+
+                    <section class="panel chart-card result-card" aria-labelledby="results-title">
+                        <h2 id="results-title">Otteluiden tulosjakauma</h2>
+                        <p id="result-scope">Koko kausi</p>
+                        <div id="result-content">
+                            <div class="plot ring-plot">
+                                <canvas id="results-chart" role="img" aria-label="Koti- ja vierasvoitot sekä tasatulokset. Tarkat luvut ovat kuvaajan alla."></canvas>
+                                <div class="ring-total" aria-hidden="true"><strong id="result-total"></strong><span>ottelua</span></div>
+                            </div>
+                            <ul class="result-list" id="result-counts"></ul>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="section" id="joukkueet" tabindex="-1" aria-labelledby="teams-title">
+                    <div class="section-header spread">
+                        <div>
+                            <h2 id="teams-title">Joukkueiden tilastot</h2>
+                            <p id="selection-scope">Koko kauden aineisto</p>
+                        </div>
+                        <a class="text-link" href="#rajaus" data-open-details>Muokkaa ottelurajausta</a>
+                    </div>
+                    <div id="selection" class="chart-grid team-grid">
+                        <article class="panel chart-card">
+                            <h3>Voitot joukkueittain</h3>
+                            <div class="plot team-plot">
+                                <canvas id="wins-chart" role="img" aria-label="Joukkueiden voitot, luvut ovat joukkuetaulukossa"></canvas>
+                            </div>
+                            <a class="text-link chart-link" href="#team-details" data-open-details>Joukkuetaulukko</a>
+                        </article>
+                        <article class="panel chart-card">
+                            <h3>Tehdyt ja päästetyt maalit</h3>
+                            <div class="plot team-plot">
+                                <canvas id="goals-chart" role="img" aria-label="Joukkueiden maalit, luvut ovat joukkuetaulukossa"></canvas>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <div class="section chart-grid season-grid">
+                    <!-- Yleisö- ja tuomarikaaviot näyttävät koko kauden luvut. -->
+                    <section id="yleiso" tabindex="-1" class="panel chart-card" aria-labelledby="audience-title">
+                        <h2 id="audience-title">Yleisö kotipeleissä</h2>
+                        <p>Koko kausi · <strong id="total-attendance">–</strong> katsojakäyntiä</p>
+                        <div class="plot season-plot">
+                            <canvas id="attendance-chart" role="img" aria-label="Katsojakeskiarvo joukkueittain, luvut ovat katsojataulukossa"></canvas>
+                        </div>
+                        <a class="text-link chart-link" href="#attendance-details" data-open-details>Katsojataulukko</a>
+                    </section>
+                    <section id="tuomarit" tabindex="-1" class="panel chart-card" aria-labelledby="referees-title">
+                        <h2 id="referees-title">Ottelut tuomareittain</h2>
+                        <p>Koko kausi · yksi tuomarinimi ottelua kohden</p>
+                        <div class="plot season-plot">
+                            <canvas id="referees-chart" role="img" aria-label="Tuomarien ottelumäärät, luvut ovat tuomaritaulukossa"></canvas>
+                        </div>
+                        <a class="text-link chart-link" href="#referee-details" data-open-details>Tuomaritaulukko</a>
+                    </section>
+                </div>
+
+                <!-- Kaavioiden tarkat luvut saa auki näistä taulukoista. -->
+                <section class="section" id="tilastotaulukot" aria-labelledby="tables-title">
+                    <div class="section-header">
+                        <h2 id="tables-title">Tilastotaulukot</h2>
+                    </div>
+                    <div class="panel table-list">
+                        <details id="kuukausitaulukko" open>
+                            <summary>Kuukausitilastot <span>Koko kausi</span></summary>
+                            <div class="table-scroll" tabindex="0" role="region" aria-label="Kuukausitilastot">
+                                <table>
+                                    <thead><tr><th scope="col">Kuukausi</th><th scope="col">Ottelut</th><th scope="col">Maalit</th><th scope="col">Maalit / ottelu</th><th scope="col">Katsojat</th><th scope="col">Katsojat / ottelu</th></tr></thead>
+                                    <tbody id="monthly-rows"></tbody>
+                                </table>
+                            </div>
+                        </details>
+                        <details id="team-details">
+                            <summary>Joukkuetilastot <span>Ottelurajauksen mukaan</span></summary>
+                            <div class="table-scroll" tabindex="0" role="region" aria-label="Joukkuetilastot">
+                                <table>
+                                    <thead><tr><th scope="col">Joukkue</th><th scope="col">Ottelut</th><th scope="col">Voitot</th><th scope="col">Tehdyt</th><th scope="col">Päästetyt</th><th scope="col">Tehdyt / ottelu</th></tr></thead>
+                                    <tbody id="team-rows"></tbody>
+                                </table>
+                            </div>
+                        </details>
+                        <details id="attendance-details">
+                            <summary>Kotipelien katsojaluvut <span>Koko kausi</span></summary>
+                            <div class="table-scroll" tabindex="0" role="region" aria-label="Joukkueiden yleisömäärät">
+                                <table>
+                                    <thead><tr><th scope="col">Joukkue</th><th scope="col">Kotipelit</th><th scope="col">Katsojat</th><th scope="col">Katsojat / ottelu</th><th scope="col">Pienin</th><th scope="col">Suurin</th></tr></thead>
+                                    <tbody id="attendance-rows"></tbody>
+                                </table>
+                            </div>
+                        </details>
+                        <details>
+                            <summary>Kymmenen suurinta yleisömäärää <span>Koko kausi</span></summary>
+                            <div class="table-scroll" tabindex="0" role="region" aria-label="Suurimmat yleisöottelut">
+                                <table>
+                                    <thead><tr><th scope="col">Päivä</th><th scope="col">Kotijoukkue</th><th scope="col">Vierasjoukkue</th><th scope="col">Maalit</th><th scope="col">Katsojat</th></tr></thead>
+                                    <tbody id="top-rows"></tbody>
+                                </table>
+                            </div>
+                        </details>
+                        <details id="referee-details">
+                            <summary>Tuomarien ottelumäärät <span>Koko kausi</span></summary>
+                            <div class="table-scroll" tabindex="0" role="region" aria-label="Tuomarien ottelumäärät">
+                                <table>
+                                    <thead><tr><th scope="col">Tuomari</th><th scope="col">Ottelut</th></tr></thead>
+                                    <tbody id="referee-rows"></tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+
+                <section class="section" id="ottelut" tabindex="-1" aria-labelledby="matches-title">
+                    <div class="section-header spread">
+                        <div>
+                            <h2 id="matches-title">Ottelutaulukko</h2>
+                            <p id="match-count"></p>
+                        </div>
+                        <a class="text-link" href="#rajaus" data-open-details>Muokkaa ottelurajausta</a>
+                    </div>
+                    <div class="panel" id="matches-panel">
+                        <p id="table-scroll-hint">Taulukkoa voi vierittää sivusuunnassa.</p>
+                        <div class="table-scroll" tabindex="0" role="region" aria-label="Ottelurivit" aria-describedby="table-scroll-hint">
+                            <table class="match-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col"><button type="button" data-sort="match_date">Päivä</button></th>
+                                        <th scope="col"><button type="button" data-sort="home_team">Kotijoukkue</button></th>
+                                        <th scope="col"><button type="button" data-sort="away_team">Vierasjoukkue</button></th>
+                                        <th scope="col">Maalit</th>
+                                        <th scope="col">Koodi</th>
+                                        <th scope="col"><button type="button" data-sort="referee">Tuomari</button></th>
+                                        <th scope="col"><button type="button" data-sort="attendance">Katsojat</button></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="match-rows"></tbody>
+                            </table>
+                        </div>
+                        <div class="pagination" id="pagination">
+                            <button class="button" id="previous" type="button">Edellinen</button>
+                            <span id="page-label" aria-live="polite"></span>
+                            <button class="button" id="next" type="button">Seuraava</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <footer class="footer-row">
+                <span>Palvelintekniikat ja Selainalusta</span>
+                <span>Aineisto · liiga25-26.csv</span>
+            </footer>
+        </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
-  </body>
+</body>
 </html>
