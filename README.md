@@ -24,7 +24,7 @@ npm run dev
 
 Avaa [liiga-analyysi selaimessa](http://localhost:5173/).
 
-Tietokanta on ZIP-paketissa valmiina. Jos `data/liiga.db` puuttuu, aja `npm run db:import` `backend`-kansiossa `npm ci` -komennon jälkeen ja ennen palvelimen käynnistystä. Komento luo tietokannan CSV-tiedostosta.
+Jos `data/liiga.db` puuttuu, aja `npm run db:import` `backend`-kansiossa `npm ci` -komennon jälkeen ja ennen palvelimen käynnistystä. Komento luo tietokannan CSV-tiedostosta.
 
 Tarvittaessa voit kääntää projektin komennolla `npm run build` projektin kansiossa. Käännetty palvelin käynnistyy `backend`-kansiossa komennolla `npm start`.
 
@@ -41,3 +41,23 @@ Tarvittaessa voit kääntää projektin komennolla `npm run build` projektin kan
 Kaikki pyynnöt ovat tiedostossa [backend/test.http](backend/test.http). REST Client tarvitsee `backend`-kansioon `.env`-tiedoston. Jos se puuttuu, tee kopio tiedostosta `.env.example` nimellä `.env`. Avaa `test.http` ja paina **Send Request**.
 
 Oletusasetuksilla palvelin vastaa osoitteessa [localhost:3000/api/health](http://localhost:3000/api/health). Osoitteiden ja tietokannan asetukset löytyvät kansioiden `.env.example`-tiedostoista.
+
+## Arviointi
+
+Tavoitteena oli arvosana 5.
+
+Useita analyysejä: Sovellus laskee voitot, tehdyt ja päästetyt maalit, tulosjakauman,
+yleisömäärät, tuomarien ottelumäärät ja kuukausitilastot.
+
+Monipuoliset visualisoinnit: Sivulla on viiva-, pylväs- ja rengaskaavioita. Tarkat luvut näkyvät
+myös taulukoissa.
+
+Hyvä ohjelmistoarkkitehtuuri: Selainpuoli, palvelin ja tietokanta ovat omissa osissaan.
+Tiedon haku, laskenta ja näyttäminen on jaettu eri tiedostoihin.
+
+Laadukas dokumentaatio: Lähdekoodi on kommentoitua. README kertoo, mitä sovellus tekee, miten se on rakennettu ja
+miten se käynnistetään. Mukana on myös kuvakaappauksia.
+
+Omat lisäominaisuudet. Otteluita voi hakea ja rajata, taulukon voi lajitella ja
+kuukausikaaviosta voi valita sekä mittarin että kuukauden.
+
