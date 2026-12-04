@@ -9,4 +9,4 @@ dist/
 # Paikalliset .env-muunnelmat ja palautuspaketti
 .env.*
 !.env.example
-/liiga-analytics-palautus.zip
+/liiga-analyysi-palautus.zip

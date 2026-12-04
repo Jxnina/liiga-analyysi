@@ -29,7 +29,7 @@ app.use(cors({ origin: [frontendUrl] }));
 app.use(express.json());
 
 app.get("/", (_req: Request, res: Response) => {
-    res.json({ message: "Liiga Analytics API", season: "2025-2026" });
+    res.json({ message: "liiga-analyysi API", season: "2025-2026" });
 });
 
 // Tilatarkistus vastaa onnistuneesti, kun palvelin pystyy lukemaan ottelutaulun.
@@ -66,5 +66,5 @@ app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
 });
 
 app.listen(port, hostname, () => {
-    console.log(`Liiga Analytics API: http://${hostname}:${port}`);
+    console.log(`liiga-analyysi API: http://${hostname}:${port}`);
 });

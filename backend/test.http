@@ -1,4 +1,5 @@
 @baseUrl = http://{{$dotenv SERVERNAME}}:{{$dotenv SERVERPORT}}
+@matchId = 1441
 
 ### API:n etusivu → 200
 GET {{baseUrl}}/
@@ -6,12 +7,11 @@ GET {{baseUrl}}/
 ### Terveystarkistus → 200
 GET {{baseUrl}}/api/health
 
-### Kaikki ottelut → 200. Suorita tämä ennen yksittäisen ottelun hakua.
-# @name allMatches
+### Kaikki ottelut → 200
 GET {{baseUrl}}/api/matches
 
-### Ensimmäinen aineistosta löytynyt ottelu → 200
-GET {{baseUrl}}/api/matches/{{allMatches.response.body.$[0].id}}
+### Yksi ottelu → 200
+GET {{baseUrl}}/api/matches/{{matchId}}
 
 ### Kaikki joukkueet → 200
 GET {{baseUrl}}/api/teams
