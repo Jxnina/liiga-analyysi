@@ -40,4 +40,4 @@ Tarvittaessa voit kääntää projektin komennolla `npm run build` projektin kan
 
 Kaikki pyynnöt ovat tiedostossa [backend/test.http](backend/test.http). REST Client tarvitsee `backend`-kansioon `.env`-tiedoston. Jos se puuttuu, tee kopio tiedostosta `.env.example` nimellä `.env`. Avaa `test.http` ja paina **Send Request**.
 
-Oletusasetuksilla palvelin vastaa osoitteessa [localhost:3000/api/health](http://localhost:3000/api/health). Osoitteiden ja tietokannan asetukset löytyvät kansioiden `.env.example`-tiedostoista.
+Oletusasetuksilla palvelin vastaa osoitteessa [localhost:3000/api/health](http://localhost:3000/api/health). Osoitteiden ja tietokannan asetukset löytyvät kansioiden `.env.example`-tiedostoista
